@@ -1,0 +1,14 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 2026.03.02-7-ge05c33a
+_src_path: gh:scientific-python/cookie
+backend: hatch
+docs: sphinx
+email: john.ragland@whoi.edu
+full_name: John Ragland
+license: BSD
+org: John-Ragland
+project_name: gsw_jax
+project_short_description: A fully python, fully jax implementation of TEOS-10 Gibbs
+    Seawater Routines
+url: https://github.com/John-Ragland/gsw_jax
+vcs: true
