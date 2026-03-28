@@ -30,7 +30,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dynamic = ["version"]
-dependencies = []
+dependencies = ["jax", "jaxlib", "numpy"]
 
 [project.urls]
 Homepage = "https://github.com/John-Ragland/gsw_jax"
@@ -43,6 +43,7 @@ Changelog = "https://github.com/John-Ragland/gsw_jax/releases"
 test = [
   "pytest >=9",
   "pytest-cov >=7",
+  "gsw",
 ]
 dev = [
   { include-group = "test" },

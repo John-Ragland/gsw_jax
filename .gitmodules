@@ -1,0 +1,3 @@
+[submodule "c_reference"]
+	path = c_reference
+	url = https://github.com/TEOS-10/GSW-C.git
