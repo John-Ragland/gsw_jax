@@ -9,6 +9,7 @@ Roquet et al. (2015) expressed in terms of the transformed coordinates:
 
 from __future__ import annotations
 
+import jax
 import jax.numpy as jnp
 from jax import Array
 
@@ -101,7 +102,7 @@ from ._constants import (
     v500, v501,
     v510,
     v600,
-    gsw_sfac, offset,
+    gsw_sfac, offset, db2pa,
 )
 
 
@@ -378,6 +379,62 @@ def _specvol_sso_0(p: Array) -> Array:
             )
         )
     )
+
+
+def cabbeling(SA: Array, CT: Array, p: Array) -> Array:
+    """Cabbeling coefficient of seawater in CT and SA space.
+
+    Parameters
+    ----------
+    SA : Absolute Salinity [g/kg]
+    CT : Conservative Temperature [°C]
+    p  : sea pressure [dbar]
+
+    Returns
+    -------
+    cabbeling : cabbeling coefficient [(°C)^-2]
+
+    Transcribed from gsw_cabbeling (C line 728).
+    """
+    def _scalar(sa, ct, p_):
+        v_sa, v_ct = jax.grad(specvol, argnums=(0, 1))(sa, ct, p_)
+        rho_ = 1.0 / specvol(sa, ct, p_)
+        v_sa_sa = jax.grad(lambda sa_: jax.grad(specvol, argnums=0)(sa_, ct, p_))(sa)
+        v_sa_ct = jax.grad(lambda ct_: jax.grad(specvol, argnums=0)(sa, ct_, p_))(ct)
+        v_ct_ct = jax.grad(lambda ct_: jax.grad(specvol, argnums=1)(sa, ct_, p_))(ct)
+        alpha_ct_ = rho_ * (v_ct_ct - rho_ * v_ct * v_ct)
+        alpha_sa_ = rho_ * (v_sa_ct - rho_ * v_sa * v_ct)
+        beta_sa_ = -rho_ * (v_sa_sa - rho_ * v_sa * v_sa)
+        aob = alpha_on_beta(sa, ct, p_)
+        return alpha_ct_ + aob * (2.0 * alpha_sa_ - aob * beta_sa_)
+
+    return jnp.vectorize(_scalar)(SA, CT, p)
+
+
+def thermobaric(SA: Array, CT: Array, p: Array) -> Array:
+    """Thermobaric coefficient of seawater in CT and SA space.
+
+    Parameters
+    ----------
+    SA : Absolute Salinity [g/kg]
+    CT : Conservative Temperature [°C]
+    p  : sea pressure [dbar]
+
+    Returns
+    -------
+    thermobaric : thermobaric coefficient [(°C dbar)^-1]
+
+    Transcribed from gsw_thermobaric (C line 11321).
+    """
+    def _scalar(sa, ct, p_):
+        v_sa, v_ct = jax.grad(specvol, argnums=(0, 1))(sa, ct, p_)
+        v_sa_p = jax.grad(lambda p__: jax.grad(specvol, argnums=0)(sa, ct, p__))(p_)
+        v_ct_p = jax.grad(lambda p__: jax.grad(specvol, argnums=1)(sa, ct, p__))(p_)
+        rho_ = 1.0 / specvol(sa, ct, p_)
+        # v_sa_p and v_ct_p computed w.r.t. p in dbar; divide by db2pa to get per Pa
+        return rho_ * (v_ct_p - (v_ct / v_sa) * v_sa_p) / db2pa
+
+    return jnp.vectorize(_scalar)(SA, CT, p)
 
 
 def specvol_anom_standard(SA: Array, CT: Array, p: Array) -> Array:

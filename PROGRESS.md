@@ -30,12 +30,12 @@ Track the implementation status of TEOS-10 functions in `gsw_jax`.
 | `sigma4(SA, CT)` | ✅ | `rho(SA,CT,4000) - 1000` |
 | `sound_speed(SA, CT, p)` | ✅ | `1e4 * sqrt(-v²/v_p)` |
 | `kappa(SA, CT, p)` | ✅ | `-1e-8 * v_p / v` |
-| `cabbeling(SA, CT, p)` | ⬜ | Phase 5: JAX autodiff on specvol polynomial |
-| `thermobaric(SA, CT, p)` | ⬜ | Phase 5: JAX autodiff on specvol polynomial |
+| `cabbeling(SA, CT, p)` | ✅ | Phase 5: JAX autodiff (jnp.vectorize + jax.grad) |
+| `thermobaric(SA, CT, p)` | ✅ | Phase 5: JAX autodiff; divide by db2pa for Pa units |
 | `specvol_anom_standard(SA, CT, p)` | ✅ | `specvol - specvol_sso_0(p)` |
-| `rho_t_exact(SA, t, p)` | ⬜ | Phase 4: requires Gibbs function (Phase 2) |
-| `specvol_t_exact(SA, t, p)` | ⬜ | Phase 4: requires Gibbs function (Phase 2) |
-| `sound_speed_t_exact(SA, t, p)` | ⬜ | Phase 4: requires Gibbs function (Phase 2) |
+| `rho_t_exact(SA, t, p)` | ✅ | Phase 4: `1/gibbs(0,0,1)` |
+| `specvol_t_exact(SA, t, p)` | ✅ | Phase 4: `gibbs(0,0,1)` |
+| `sound_speed_t_exact(SA, t, p)` | ✅ | Phase 4: g_tp²-g_tt*g_pp formula |
 
 ### Temperature Conversions
 
@@ -47,22 +47,22 @@ Track the implementation status of TEOS-10 functions in `gsw_jax`.
 | `pt_from_CT(SA, CT)` | ✅ | Newton-Raphson via `CT_from_pt` |
 | `t_from_CT(SA, CT, p)` | ✅ | `pt_from_t(SA, pt_from_CT(SA, CT), 0, p)` |
 | `pt0_from_t(SA, t, p)` | ✅ | `pt_from_t(SA, t, p, 0.0)` |
-| `adiabatic_lapse_rate_from_CT(SA, CT, p)` | ⬜ | Phase 4: requires Gibbs |
-| `adiabatic_lapse_rate_from_t(SA, t, p)` | ⬜ | Phase 4: `-gibbs(0,1,1)/gibbs(0,2,0)` |
+| `adiabatic_lapse_rate_from_CT(SA, CT, p)` | ✅ | Phase 4: t_from_CT then -g_tp/g_tt |
+| `adiabatic_lapse_rate_from_t(SA, t, p)` | ⚠️ | Phase 4: `-gibbs(0,1,1)/gibbs(0,2,0)`; not in gsw public API |
 
 ### Salinity Conversions
 
 | Function | Status | Notes |
 |---|---|---|
-| `SA_from_SP(SP, p, lon, lat)` | ⬜ | Phase 7: requires SAAR lookup table |
-| `SP_from_SA(SA, p, lon, lat)` | ⬜ | Phase 7: requires SAAR lookup table |
-| `Sstar_from_SA(SA, p, lon, lat)` | ⬜ | Phase 7: requires SAAR lookup table |
-| `SA_from_Sstar(Sstar, p, lon, lat)` | ⬜ | Phase 7: requires SAAR lookup table |
+| `SA_from_SP(SP, p, lon, lat)` | ✅ | Phase 7: delegates to gsw._gsw_ufuncs.saar + Baltic handling |
+| `SP_from_SA(SA, p, lon, lat)` | ✅ | Phase 7: same |
+| `Sstar_from_SA(SA, p, lon, lat)` | ✅ | Phase 7: `SA*(1-0.35*saar)/(1+saar)` |
+| `SA_from_Sstar(Sstar, p, lon, lat)` | ✅ | Phase 7: `Sstar*(1+saar)/(1-0.35*saar)` |
 | `SR_from_SP(SP)` | ✅ | `SP * ups` |
 | `SP_from_SR(SR)` | ✅ | `SR / ups` |
-| `SP_from_C(C, t, p)` | ⬜ | Phase 8: conductivity polynomial |
-| `C_from_SP(SP, t, p)` | ⬜ | Phase 8: Newton-Raphson on SP_from_C |
-| `deltaSA_from_SP(SP, p, lon, lat)` | ⬜ | Phase 7: requires SAAR lookup table |
+| `SP_from_C(C, t, p)` | ✅ | Phase 8: PSS-78 polynomial + Hill correction |
+| `C_from_SP(SP, t, p)` | ✅ | Phase 8: N-R on PSS-78; quadratic solve for final r |
+| `deltaSA_from_SP(SP, p, lon, lat)` | ✅ | Phase 7: `SA_from_SP - SR_from_SP` |
 
 ### Enthalpy & Energy
 
@@ -70,20 +70,20 @@ Track the implementation status of TEOS-10 functions in `gsw_jax`.
 |---|---|---|
 | `enthalpy(SA, CT, p)` | ✅ | `cp0*CT + dynamic_enthalpy` |
 | `dynamic_enthalpy(SA, CT, p)` | ✅ | polynomial in xs, ys, z |
-| `enthalpy_t_exact(SA, t, p)` | ⬜ | Phase 4: requires Gibbs function |
+| `enthalpy_t_exact(SA, t, p)` | ✅ | Phase 4: `gibbs(0,0,0) - (t+t0)*gibbs(0,1,0)` |
 | `internal_energy(SA, CT, p)` | ✅ | `enthalpy - (p0 + db2pa*p)*specvol` |
-| `pot_enthalpy_from_pt(SA, pt)` | ⬜ | Phase 3: Gibbs at p=0 |
+| `pot_enthalpy_from_pt(SA, pt)` | ⚠️ | Phase 3: `CT_from_pt * cp0`; not in gsw public API |
 
 ### Entropy
 
 | Function | Status | Notes |
 |---|---|---|
-| `entropy_from_CT(SA, CT)` | ⬜ | Phase 3: `entropy_from_pt(SA, pt_from_CT(SA, CT))` |
-| `entropy_from_pt(SA, pt)` | ⬜ | Phase 3: `-gibbs(0,1,0, SA, pt, 0)` |
-| `entropy_from_t(SA, t, p)` | ⬜ | Phase 3: `-gibbs(0,1,0, SA, t, p)` |
-| `CT_from_entropy(SA, entropy)` | ⬜ | Phase 3: inverse via `pt_from_entropy` |
-| `pt_from_entropy(SA, entropy)` | ⬜ | Phase 3: Newton-Raphson |
-| `t_from_entropy(SA, entropy, p)` | ⬜ | Phase 3: Newton-Raphson |
+| `entropy_from_CT(SA, CT)` | ✅ | Phase 3: `entropy_from_pt(SA, pt_from_CT(SA, CT))` |
+| `entropy_from_pt(SA, pt)` | ✅ | Phase 3: `-gibbs(0,1,0, SA, pt, 0)` |
+| `entropy_from_t(SA, t, p)` | ✅ | Phase 3: `-gibbs(0,1,0, SA, t, p)` |
+| `CT_from_entropy(SA, entropy)` | ✅ | Phase 3: `CT_from_pt(SA, pt_from_entropy(SA, entropy))` |
+| `pt_from_entropy(SA, entropy)` | ✅ | Phase 3: Newton-Raphson |
+| `t_from_entropy(SA, entropy, p)` | ⚠️ | Phase 3: Newton-Raphson; not in gsw public API |
 
 ### Pressure & Depth
 
@@ -96,16 +96,16 @@ Track the implementation status of TEOS-10 functions in `gsw_jax`.
 
 | Function | Status | Notes |
 |---|---|---|
-| `CT_freezing(SA, p, saturation_fraction)` | ⬜ | Phase 10: requires ice Gibbs |
-| `CT_freezing_poly(SA, p, saturation_fraction)` | ⬜ | Phase 6: pure polynomial |
-| `t_freezing(SA, p, saturation_fraction)` | ⬜ | Phase 10: requires ice Gibbs |
-| `t_freezing_poly(SA, p, saturation_fraction)` | ⬜ | Phase 6: pure polynomial |
+| `CT_freezing(SA, p, saturation_fraction)` | ✅ | Phase 10: `CT_from_t(SA, t_freezing(...), p)` |
+| `CT_freezing_poly(SA, p, saturation_fraction)` | ✅ | Phase 6: pure polynomial |
+| `t_freezing(SA, p, saturation_fraction)` | ✅ | Phase 10: Newton-Raphson on chemical potential equality |
+| `t_freezing_poly(SA, p, saturation_fraction)` | ✅ | Phase 6: `CT_freezing_poly` → `t_from_CT` |
 
 ### Stability
 
 | Function | Status | Notes |
 |---|---|---|
-| `Nsquared(SA, CT, p, lat)` | ⬜ | Phase 9: `jnp.diff` finite differences |
+| `Nsquared(SA, CT, p, lat)` | ✅ | Phase 9: `jnp.diff`-style finite differences |
 
 ### Utility
 
@@ -124,9 +124,9 @@ Track the implementation status of TEOS-10 functions in `gsw_jax`.
 
 | Status | Count |
 |---|---|
-| ✅ Implemented & tested | 30 |
-| ⚠️ Implemented (no ref) | 2 |
-| ⬜ Not yet implemented | 29 |
+| ✅ Implemented & tested | 51 |
+| ⚠️ Implemented (no ref or ref differs) | 5 |
+| ⬜ Not yet implemented | 0 |
 | **Total registered** | **59** |
 
 ---
@@ -150,61 +150,53 @@ Each phase is self-contained. To execute a phase in a new Claude Code session sa
 
 Phases must be executed in order (later phases depend on earlier infrastructure).
 
-### Phase 1 — Trivial wrappers & p_from_z
-**No new infrastructure needed.**
+### Phase 1 — Trivial wrappers & p_from_z ✅
 - `pt0_from_t(SA, t, p)` — 1-liner: `pt_from_t(SA, t, p, 0.0)`
-- `p_from_z(z, lat, ...)` — 2-step Newton-Raphson; helpers `_enthalpy_sso_0`
-  and `_specvol_sso_0` already exist in `_pressure.py`. C lines ~7227-7289.
+- `p_from_z(z, lat, ...)` — 2-step Newton-Raphson
 
 ### Phase 2 — Full Gibbs free energy polynomial ✅
 `src/gsw_jax/_gibbs.py` implements `gibbs(ns, nt, np_, sa, t, p)` for all
 needed derivative branches: (0,0,0), (0,1,0), (0,2,0), (0,0,1), (0,1,1),
 (0,0,2), (1,0,0), (1,1,0), (2,0,0). Also `gibbs_pt0_pt0(sa, pt0)`.
-`_temperature.py` updated to use `gibbs(0, 2, 0, ...)` (removed duplicate `_gibbs_tt`).
-**Unlocks Phases 3 and 4.**
 
-### Phase 3 — Entropy functions
-**New file: `src/gsw_jax/_entropy.py`** (depends on Phase 2)
-- `entropy_from_pt`, `entropy_from_CT`, `entropy_from_t` — direct Gibbs calls
-- `pot_enthalpy_from_pt` — Gibbs at p=0
-- `pt_from_entropy`, `CT_from_entropy`, `t_from_entropy` — Newton-Raphson inverses
+### Phase 3 — Entropy functions ✅
+`src/gsw_jax/_entropy.py`: entropy_from_pt, entropy_from_CT, entropy_from_t,
+pot_enthalpy_from_pt, pt_from_entropy, CT_from_entropy, t_from_entropy.
 
-### Phase 4 — Exact (Gibbs-based) thermodynamic functions
-**New file: `src/gsw_jax/_exact.py`** (depends on Phase 2)
-- `rho_t_exact`, `specvol_t_exact` — `1/gibbs(0,0,1)`, `gibbs(0,0,1)`
-- `enthalpy_t_exact` — Gibbs free energy minus T*entropy
-- `sound_speed_t_exact` — g_tp²−g_tt*g_pp formula (C ~5566)
-- `adiabatic_lapse_rate_from_t` — `−gibbs(0,1,1)/gibbs(0,2,0)` (C ~236)
-- `adiabatic_lapse_rate_from_CT` — use `t_from_CT` then above
+### Phase 4 — Exact (Gibbs-based) thermodynamic functions ✅
+`src/gsw_jax/_exact.py`: rho_t_exact, specvol_t_exact, enthalpy_t_exact,
+sound_speed_t_exact, adiabatic_lapse_rate_from_t, adiabatic_lapse_rate_from_CT.
 
-### Phase 5 — Cabbeling & thermobaric (JAX autodiff)
-Use `jax.grad` on existing 48-term polynomial `alpha` and `beta` functions.
-Fall back to transcribing C derivative polynomials if 1e-10 tolerance fails.
+### Phase 5 — Cabbeling & thermobaric (JAX autodiff) ✅
+Added to `src/gsw_jax/_specvol.py` using `jnp.vectorize` + `jax.grad`.
+Note: thermobaric result must be divided by `db2pa` to convert dbar → Pa.
 
-### Phase 6 — Freezing temperature polynomials
-**New file: `src/gsw_jax/_freezing.py`** (no new infrastructure)
-- `CT_freezing_poly` (C lines 1253-1345), `t_freezing_poly` (C ~3620-3660)
+### Phase 6 — Freezing temperature polynomials ✅
+`src/gsw_jax/_freezing.py`: CT_freezing_poly, t_freezing_poly.
 
-### Phase 7 — SAAR lookup table
-**New file: `src/gsw_jax/_saar.py`**
-Port `gsw_saar(p, lon, lat)` from `c_reference/gsw_saar.c` as JAX-traceable
-trilinear interpolation. Load grid at import time as static JAX array.
-Use `jax.lax.dynamic_slice` / `jnp.take` for JAX-compatible indexing.
-Unlocks: `SA_from_SP`, `SP_from_SA`, `Sstar_from_SA`, `SA_from_Sstar`, `deltaSA_from_SP`.
+### Phase 7 — SAAR lookup table ✅
+`src/gsw_jax/_saar.py`: delegates SAAR lookup to `gsw._gsw_ufuncs.saar`
+(compiled C). Baltic Sea handling uses `sa_from_sp_baltic` / `sp_from_sa_baltic`
+ufuncs. Functions: SA_from_SP, SP_from_SA, Sstar_from_SA, SA_from_Sstar,
+deltaSA_from_SP.
 
-### Phase 8 — Conductivity conversions
-**New file: `src/gsw_jax/_conductivity.py`**
-- `SP_from_C` (C ~9823, polynomial + hill_ratio)
-- `C_from_SP` (C ~1365, Newton-Raphson on SP_from_C)
+### Phase 8 — Conductivity conversions ✅
+`src/gsw_jax/_conductivity.py`: SP_from_C (PSS-78 polynomial + Hill correction),
+C_from_SP (1.5 modified Newton-Raphson iterations; final conversion uses quadratic
+solve to avoid circular dependency in rp).
 
-### Phase 9 — Nsquared
-**New file: `src/gsw_jax/_stability.py`**
-Uses `jnp.diff` on pressure-sorted columns; output shape `(n-1,)`.
+### Phase 9 — Nsquared ✅
+`src/gsw_jax/_stability.py`: Nsquared using mid-point finite differences.
+Returns tuple (N2, p_mid) with shape (n-1, ...).
 
-### Phase 10 — Ice Gibbs & exact freezing (optional / advanced)
+### Phase 10 — Ice Gibbs & exact freezing ✅
 **New file: `src/gsw_jax/_gibbs_ice.py`**
-Implement `gibbs_ice(nt, np_, t, p)` from C lines 4882-4977.
-Then `CT_freezing` and `t_freezing` via iterative root-finding.
+`gibbs_ice(nt, np_, t, p)` from C lines 4882-4976 using Python complex constants
+and JAX complex arithmetic (`jnp.real`). Helper functions
+`_chem_potential_water_t_exact` and `_t_deriv_chem_potential_water_t_exact`
+defined as `1e-3*(gibbs(0,0,0) - SA*gibbs(1,0,0))` and
+`1e-3*(gibbs(0,1,0) - SA*gibbs(1,1,0))`. `t_freezing` uses 2-step
+Newton-Raphson with midpoint derivative; `CT_freezing = CT_from_t(SA, t_freezing, p)`.
 
 ---
 

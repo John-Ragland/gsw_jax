@@ -47,6 +47,8 @@ test = [
 ]
 dev = [
   { include-group = "test" },
+  "ipykernel",
+  "matplotlib",
 ]
 docs = [
   "sphinx>=7.0",

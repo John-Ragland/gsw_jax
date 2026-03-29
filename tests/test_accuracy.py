@@ -119,6 +119,10 @@ _gsw_valence_factor = 1.2452898
 REFERENCE_OVERRIDES: dict[str, Callable[..., Any]] = {
     "molality_from_SA": lambda SA: SA / ((1000.0 - SA) * _gsw_atomic_weight),
     "ionic_strength_from_SA": lambda SA: 0.5 * _gsw_valence_factor * (SA / ((1000.0 - SA) * _gsw_atomic_weight)),
+    # Not in public gsw API — use ufunc or equivalent
+    "adiabatic_lapse_rate_from_t": lambda SA, t, p: gsw._gsw_ufuncs.adiabatic_lapse_rate_from_ct(SA, gsw.CT_from_t(SA, t, p), p),
+    "t_from_entropy": lambda SA, entropy, p: gsw.t_from_CT(SA, gsw.CT_from_entropy(SA, entropy), p),
+    "pot_enthalpy_from_pt": lambda SA, pt: gsw.CT_from_pt(SA, pt) * 3991.86795711963,
 }
 
 # ---------------------------------------------------------------------------
